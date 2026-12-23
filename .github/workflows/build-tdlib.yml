@@ -1,0 +1,44 @@
+﻿name: Build TDLib for Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout builder repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Clone official TDLib source
+        shell: bash
+        run: |
+          git clone https://github.com/tdlib/td.git tdlib-source
+          git -C tdlib-source checkout efc8bd090f5e26358dab9019714202c79ce5723e
+
+      - name: Build TDLib Android libraries
+        shell: bash
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          docker buildx build \
+            --progress=plain \
+            --build-arg COMMIT_HASH=efc8bd090f5e26358dab9019714202c79ce5723e \
+            --build-arg ANDROID_NDK_VERSION=28.2.13676358 \
+            --output "type=local,dest=$GITHUB_WORKSPACE/output" \
+            "$GITHUB_WORKSPACE/tdlib-source/example/android"
+
+      - name: Upload TDLib build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: biruchat-tdlib-android
+          path: output/
+          if-no-files-found: error
+          retention-days: 14
